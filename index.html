@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sopa de letras</title>
+<meta name="claude:search" content="Juego de sopa de letras en español que se juega en el navegador. Se elige la dificultad (fácil, medio, difícil, experto) o el modo de números y un tema, y se arrastra sobre la cuadrícula para marcar las palabras escondidas. Tiene cronómetro, pistas y mejores tiempos, con un tablero blanco sobre fondo azul cobalto. También conocido como word search o pupiletras.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: alegre y claro, como un juego de aula bien hecho
+   IDEA: la página de un cuaderno de pasatiempos marcada con resaltador
+   PICTURE: el tablero mismo, grande, con trazos de resaltador sobre las palabras
+   COLOUR and TYPE: azul cobalto de fondo, papel blanco, amarillo resaltador; Fredoka + Nunito
+   LAYOUT: menú de tarjetas de dificultad; en juego, tablero a la izquierda y lista a la derecha, apilado en móvil */
+:root{color-scheme:light dark;--bg:light-dark(#2846d0,#0e1846);--paper:light-dark(#ffffff,#18235a);--ink:light-dark(#141a3c,#eef1ff);--soft:light-dark(#5b6290,#a9b2e0);--line:light-dark(#e3e6f5,#2a3670);--hi:#ffd23f;--hiInk:#2a2100}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:#fff;font:16px/1.55 Nunito,system-ui,sans-serif;overflow-x:clip;min-height:100vh}
+h1,h2,h3{font-family:Fredoka,Nunito,sans-serif;line-height:1.05;margin:0;text-wrap:balance}
+button{font:inherit;cursor:pointer;min-height:44px;border-radius:12px;border:0}
+button:focus-visible{outline:3px solid var(--hi);outline-offset:2px}
+.wrap{max-width:1240px;margin:0 auto;padding:clamp(20px,4vw,48px) max(4vw,14px)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:22px}
+.tiles{display:flex;gap:5px}
+.tiles span{width:36px;height:36px;display:grid;place-items:center;background:var(--paper);color:var(--ink);border-radius:8px;font:700 20px Fredoka,sans-serif;box-shadow:0 3px 0 rgba(0,0,0,.25)}
+.tiles span.h{background:var(--hi);color:var(--hiInk)}
+.top h1{font-size:clamp(32px,5vw,48px)}
+.top p{margin:0;width:100%;color:#dfe5ff;max-width:60ch}
+</style>
+<div class="wrap">
+<header class="top">
+  <div class="tiles" aria-hidden="true"><span>S</span><span class="h">O</span><span>P</span><span class="h">A</span></div>
+  <h1>Sopa de letras</h1>
+  <p>Elige la dificultad para empezar. Arrastra sobre las letras para marcar cada palabra, o toca la primera y luego la última.</p>
+</header>
+
+<style>
+#menu h2{font-size:22px;margin:0 0 12px}
+.levels{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:14px;margin-bottom:30px}
+.lv{background:var(--paper);color:var(--ink);text-align:left;padding:18px 18px 16px;display:grid;gap:6px;box-shadow:0 5px 0 rgba(0,0,0,.25);transition:transform .15s}
+.lv:hover{transform:translateY(-3px)}
+.lv b{font:700 26px Fredoka,sans-serif;display:flex;align-items:center;gap:10px}
+.lv i{display:inline-flex;gap:3px}.lv i em{width:9px;height:9px;border-radius:50%;background:var(--line)}.lv i em.on{background:#2846d0}
+.lv small{color:var(--soft);font-size:14px}
+.lv .best{font-size:14px;font-weight:800;color:var(--ink)}
+.lv.num{background:var(--hi);color:var(--hiInk)}.lv.num small,.lv.num .best{color:#5a4a00}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{background:rgba(255,255,255,.14);color:#fff;padding:0 16px;font-weight:700}
+.chip[aria-pressed=true]{background:#fff;color:#1b2a8a}
+.note{color:#cdd5ff;font-size:14px;margin-top:10px}
+</style>
+<section id="menu">
+  <h2>Dificultad</h2>
+  <div class="levels" id="levels"></div>
+  <h2>Tema de las palabras</h2>
+  <div class="chips" id="themes"></div>
+  <p class="note">El tema no aplica en el modo Números: ahí se buscan cifras escondidas entre dígitos.</p>
+</section>
+
+<style>
+#game{display:none}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:16px}
+.bar .b{background:rgba(255,255,255,.14);color:#fff;padding:0 16px;font-weight:800}
+.bar .b.y{background:var(--hi);color:var(--hiInk)}
+.bar .b:disabled{opacity:.45;cursor:default}
+.stat{display:flex;flex-direction:column;line-height:1.1;padding:0 8px}
+.stat small{font-size:13px;color:#cdd5ff}.stat strong{font:600 24px Fredoka,sans-serif;white-space:nowrap}
+.sp{flex:1}
+.play{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:22px;align-items:start}
+@media(max-width:760px){.play{grid-template-columns:minmax(0,1fr)}}
+.sheet{background:var(--paper);border-radius:18px;padding:clamp(8px,2vw,18px);box-shadow:0 8px 0 rgba(0,0,0,.22)}
+.board{position:relative;width:min(100%,640px);aspect-ratio:1;margin:0 auto;touch-action:none;user-select:none;-webkit-user-select:none}
+.grid{position:absolute;inset:0;display:grid}
+.grid span{display:grid;place-items:center;color:var(--ink);font-family:Fredoka,sans-serif;font-weight:600}
+.grid span.pend{background:var(--hi);color:var(--hiInk);border-radius:50%}
+.board svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.board.miss{animation:sh .3s}
+@keyframes sh{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+.list{color:var(--ink)}
+.list h3{font-size:22px;margin-bottom:4px}
+.list p{margin:0 0 12px;color:var(--soft);font-size:14px}
+.list ol{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:6px 12px}
+.list li{display:flex;align-items:center;gap:8px;font-weight:800;letter-spacing:.04em;padding:4px 0;font-size:16px}
+.list li em{width:12px;height:12px;border-radius:50%;flex:none;border:2px solid var(--line)}
+.list li.f{color:var(--soft);text-decoration:line-through}
+</style>
+<section id="game" aria-live="polite">
+  <div class="bar">
+    <button class="b" id="back">Menú</button>
+    <div class="stat"><small>Nivel</small><strong id="lvName">Fácil</strong></div>
+    <div class="stat"><small>Tiempo</small><strong id="time">0:00</strong></div>
+    <div class="stat"><small>Encontradas</small><strong id="count">0/0</strong></div>
+    <span class="sp"></span>
+    <button class="b y" id="hint">Pista (3)</button>
+    <button class="b" id="again">Nueva sopa</button>
+  </div>
+  <div class="play">
+    <div class="sheet"><div class="board" id="board"><div class="grid" id="grid"></div><svg id="ov"></svg></div></div>
+    <aside class="sheet list"><h3 id="listT">Palabras</h3><p id="listP"></p><ol id="words"></ol></aside>
+  </div>
+</section>
+</div>
+
+<style>
+#win{position:fixed;inset:0;background:rgba(8,12,40,.6);display:none;place-items:center;padding:16px;z-index:5}
+#win .card{background:var(--paper);color:var(--ink);border-radius:20px;padding:28px;max-width:420px;width:100%;text-align:center;box-shadow:0 10px 0 rgba(0,0,0,.25)}
+#win h2{font-size:36px;margin-bottom:8px}
+#win .big{font:700 52px Fredoka,sans-serif;color:#2846d0;margin:6px 0}
+:root[data-theme=dark] #win .big{color:var(--hi)}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) #win .big{color:var(--hi)}}
+#win p{margin:4px 0;color:var(--soft)}
+#win .row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:18px}
+#win button{padding:0 18px;font-weight:800;background:var(--hi);color:var(--hiInk)}
+#win button.g{background:var(--line);color:var(--ink)}
+</style>
+<div id="win" role="dialog" aria-modal="true" aria-labelledby="winT"><div class="card">
+  <h2 id="winT">¡Sopa completa!</h2>
+  <div class="big" id="winTime">0:00</div>
+  <p id="winInfo"></p><p id="winBest"></p>
+  <div class="row"><button id="winAgain">Jugar otra vez</button><button class="g" id="winMenu">Cambiar dificultad</button></div>
+</div></div>
+
+<script>
+{
+const D8=[[0,1],[1,0],[1,1],[-1,1],[0,-1],[-1,0],[-1,-1],[1,-1]];
+const LV={
+  facil:{n:'Fácil',size:8,count:6,dirs:D8.slice(0,2),hints:3,dots:1,d:'8 × 8 · 6 palabras · horizontal y vertical'},
+  medio:{n:'Medio',size:10,count:8,dirs:D8.slice(0,4),hints:3,dots:2,d:'10 × 10 · 8 palabras · se suman diagonales'},
+  dificil:{n:'Difícil',size:12,count:10,dirs:D8,hints:2,dots:3,d:'12 × 12 · 10 palabras · también al revés'},
+  experto:{n:'Experto',size:15,count:14,dirs:D8,hints:1,dots:4,d:'15 × 15 · 14 palabras · todas las direcciones'},
+  numeros:{n:'Números',size:10,count:8,dirs:D8.slice(0,4),hints:2,dots:0,num:1,d:'10 × 10 · 8 cifras de 3 a 5 dígitos'}
+};
+const TH={
+  Animales:'GATO PERRO LEON TIGRE OSO LOBO ZORRO PATO VACA CABALLO CONEJO RATON JIRAFA CEBRA MONO DELFIN BALLENA TORTUGA SERPIENTE AGUILA BUHO PINGUINO COCODRILO MARIPOSA ARDILLA CANGURO HIPOPOTAMO ELEFANTE TUCAN PEREZOSO',
+  Frutas:'PERA UVA KIWI MANGO PIÑA FRESA MELON SANDIA BANANO CEREZA LIMON NARANJA MANZANA PAPAYA GUAYABA COCO MORA DURAZNO CIRUELA MANDARINA GRANADILLA MARACUYA AGUACATE FRAMBUESA',
+  Escuela:'LAPIZ LIBRO REGLA TIZA AULA MESA SILLA PIZARRA BORRADOR CUADERNO MOCHILA MAESTRO RECREO TAREA EXAMEN LECTURA ESCRITURA DICCIONARIO COMPAS TIJERAS GOMA ALUMNO BIBLIOTECA',
+  'Países':'PERU CUBA CHILE CHINA INDIA RUSIA ITALIA FRANCIA ESPAÑA MEXICO BRASIL CANADA JAPON EGIPTO PANAMA COLOMBIA ARGENTINA ALEMANIA PORTUGAL VENEZUELA HONDURAS NICARAGUA GUATEMALA URUGUAY PARAGUAY ECUADOR BOLIVIA',
+  Naturaleza:'RIO MAR SOL LUNA NUBE LAGO MONTE ARBOL FLOR HOJA PLAYA VOLCAN BOSQUE LLUVIA ESTRELLA MONTAÑA CASCADA DESIERTO ARCOIRIS PRADERA SELVA OCEANO',
+  'Programación':'CODIGO BUCLE CLASE OBJETO VARIABLE FUNCION ARREGLO LISTA DATO BYTE SERVIDOR ALGORITMO COMPILADOR TECLADO PANTALLA PYTHON JAVA HTML RED PIXEL MEMORIA'
+};
+const COLORS=['#ffd23f','#5ce1a6','#ff8fab','#6ec6ff','#c39bff','#ffa94d','#9be15d','#ff6b6b','#4dd4c6','#f7a1ff','#b5c7ff','#ffe066','#7bd389','#ffb3c1'];
+const FILL='AAAAABCCDDEEEEEFGHIIIJLLLMMNNNÑOOOOPPQRRRSSSSTTTUUVYZ';
+const $=id=>document.getElementById(id);
+const store={get(){try{return JSON.parse(localStorage.getItem('sopa-v1'))||{}}catch(e){return{}}},set(o){try{localStorage.setItem('sopa-v1',JSON.stringify(o))}catch(e){}}};
+let saved=store.get(); saved.best=saved.best||{}; let theme=saved.theme||'Aleatorio';
+let S=null, timer=null, sel=null, pend=null, hintMark=null;
+const fmt=s=>Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
+const rnd=n=>Math.floor(Math.random()*n);
+const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=rnd(i+1);[a[i],a[j]]=[a[j],a[i]]}return a};
+
+function renderMenu(){
+  $('levels').innerHTML=Object.entries(LV).map(([k,v])=>`<button class="lv${v.num?' num':''}" data-k="${k}">
+    <b>${v.n}${v.dots?`<i aria-hidden="true">${[1,2,3,4].map(i=>`<em class="${i<=v.dots?'on':''}"></em>`).join('')}</i>`:''}</b>
+    <small>${v.d}</small><span class="best">${saved.best[k]!=null?'Mejor tiempo: '+fmt(saved.best[k]):'Sin récord todavía'}</span></button>`).join('');
+  $('themes').innerHTML=['Aleatorio',...Object.keys(TH)].map(t=>`<button class="chip" aria-pressed="${t===theme}" data-t="${t}">${t}</button>`).join('');
+}
+$('levels').addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(b)start(b.dataset.k)});
+$('themes').addEventListener('click',e=>{const b=e.target.closest('[data-t]');if(!b)return;theme=b.dataset.t;saved.theme=theme;store.set(saved);renderMenu()});
+
+function pickWords(cfg){
+  if(cfg.num){const set=new Set();while(set.size<cfg.count*3){const len=3+rnd(3);let s=String(1+rnd(9));while(s.length<len)s+=rnd(10);set.add(s)}return{name:'Números',pool:[...set]}}
+  const name=theme==='Aleatorio'?shuffle(Object.keys(TH))[0]:theme;
+  return{name,pool:shuffle(TH[name].split(' ').filter(w=>w.length<=cfg.size&&w.length>=3))};
+}
+function build(cfg){
+  for(let attempt=0;attempt<40;attempt++){
+    const {name,pool}=pickWords(cfg), n=cfg.size, g=Array(n*n).fill(''), words=[];
+    for(const w of pool){
+      if(words.length>=cfg.count)break;
+      for(let t=0;t<300;t++){
+        const [dr,dc]=cfg.dirs[rnd(cfg.dirs.length)], r=rnd(n), c=rnd(n), r2=r+dr*(w.length-1), c2=c+dc*(w.length-1);
+        if(r2<0||r2>=n||c2<0||c2>=n)continue;
+        let ok=true;for(let i=0;i<w.length;i++){const v=g[(r+dr*i)*n+c+dc*i];if(v&&v!==w[i]){ok=false;break}}
+        if(!ok)continue;
+        for(let i=0;i<w.length;i++)g[(r+dr*i)*n+c+dc*i]=w[i];
+        words.push({w,a:[r,c],b:[r2,c2],found:false});break;
+      }
+    }
+    if(words.length<cfg.count)continue;
+    for(let i=0;i<g.length;i++)if(!g[i])g[i]=cfg.num?String(rnd(10)):FILL[rnd(FILL.length)];
+    words.sort((x,y)=>cfg.num?x.w.length-y.w.length||x.w.localeCompare(y.w):x.w.localeCompare(y.w));
+    words.forEach((w,i)=>w.color=COLORS[i%COLORS.length]);
+    return{name,g,words};
+  }
+}
+
+function start(k){
+  const cfg=LV[k], made=build(cfg);
+  S={k,cfg,n:cfg.size,g:made.g,words:made.words,theme:made.name,hints:cfg.hints,used:0,t:0,done:false};
+  sel=pend=hintMark=null; $('win').style.display='none';
+  $('menu').style.display='none'; $('game').style.display='block';
+  $('lvName').textContent=cfg.n; $('listT').textContent=cfg.num?'Cifras':'Palabras';
+  $('listP').textContent=cfg.num?'Busca estas cifras entre los dígitos.':'Tema: '+made.name;
+  const grid=$('grid'); grid.style.gridTemplateColumns=grid.style.gridTemplateRows=`repeat(${S.n},1fr)`;
+  grid.innerHTML=S.g.map(ch=>`<span>${ch}</span>`).join('');
+  $('ov').setAttribute('viewBox',`0 0 ${S.n} ${S.n}`);
+  sizeFont(); draw(); renderList(); updHint();
+  clearInterval(timer); $('time').textContent='0:00';
+  timer=setInterval(()=>{if(!S.done){S.t++;$('time').textContent=fmt(S.t)}},1000);
+  window.scrollTo({top:0});
+}
+function sizeFont(){if(S)$('grid').style.fontSize=($('board').clientWidth/S.n*.56)+'px'}
+const ro=new ResizeObserver(sizeFont); ro.observe($('board'));
+
+function renderList(){
+  $('words').innerHTML=S.words.map(w=>`<li class="${w.found?'f':''}"><em style="${w.found?`background:${w.color};border-color:${w.color}`:''}"></em>${w.w}</li>`).join('');
+  $('count').textContent=S.words.filter(w=>w.found).length+'/'+S.words.length;
+}
+function updHint(){$('hint').textContent=`Pista (${S.hints})`;$('hint').disabled=S.hints<=0||S.done}
+const ln=(a,b,col,op,wd)=>`<line x1="${a[1]+.5}" y1="${a[0]+.5}" x2="${b[1]+.5}" y2="${b[0]+.5}" stroke="${col}" stroke-opacity="${op}" stroke-width="${wd}" stroke-linecap="round"/>`;
+function draw(){
+  let h=S.words.filter(w=>w.found).map(w=>ln(w.a,w.b,w.color,.55,.78)).join('');
+  if(sel)h+=ln(sel.a,sel.b,'#2846d0',.3,.82);
+  if(hintMark)h+=`<circle cx="${hintMark[1]+.5}" cy="${hintMark[0]+.5}" r=".46" fill="none" stroke="#ff4d6d" stroke-width=".1"><animate attributeName="r" values=".3;.5;.3" dur="0.8s" repeatCount="indefinite"/></circle>`;
+  $('ov').innerHTML=h;
+  [...$('grid').children].forEach((el,i)=>el.classList.toggle('pend',!!pend&&pend[0]*S.n+pend[1]===i));
+}
+
+function cellAt(e){const r=$('board').getBoundingClientRect(),n=S.n;const cl=v=>Math.max(0,Math.min(n-1,v));return[cl(Math.floor((e.clientY-r.top)/r.height*n)),cl(Math.floor((e.clientX-r.left)/r.width*n))]}
+function snap(a,p){
+  const dr=p[0]-a[0],dc=p[1]-a[1];
+  if(!dr||!dc||Math.abs(dr)===Math.abs(dc))return p;
+  let k=Math.round((Math.abs(dr)+Math.abs(dc))/2);const sr=Math.sign(dr),sc=Math.sign(dc),n=S.n;
+  while(k>0&&(a[0]+sr*k<0||a[0]+sr*k>=n||a[1]+sc*k<0||a[1]+sc*k>=n))k--;
+  const opts=[[a[0],p[1]],[p[0],a[1]],[a[0]+sr*k,a[1]+sc*k]];
+  const d=q=>(q[0]-p[0])**2+(q[1]-p[1])**2;
+  return opts.sort((x,y)=>d(x)-d(y))[0];
+}
+const B=$('board');
+B.addEventListener('pointerdown',e=>{if(!S||S.done)return;const c=cellAt(e);sel={a:c,b:c};try{B.setPointerCapture(e.pointerId)}catch(_){}draw()});
+B.addEventListener('pointermove',e=>{if(!sel)return;const b=snap(sel.a,cellAt(e));if(b[0]!==sel.b[0]||b[1]!==sel.b[1]){sel.b=b;draw()}});
+B.addEventListener('pointerup',()=>{
+  if(!sel)return;const s=sel;sel=null;
+  if(s.a[0]===s.b[0]&&s.a[1]===s.b[1]){
+    if(pend&&(pend[0]!==s.a[0]||pend[1]!==s.a[1])){const a=pend;pend=null;check(a,snap(a,s.a))}
+    else{pend=pend?null:s.a;draw()}
+    return;
+  }
+  pend=null;check(s.a,s.b);
+});
+B.addEventListener('pointercancel',()=>{sel=null;draw()});
+
+function check(a,b){
+  const dr=Math.sign(b[0]-a[0]),dc=Math.sign(b[1]-a[1]),len=Math.max(Math.abs(b[0]-a[0]),Math.abs(b[1]-a[1]))+1;
+  let s='';for(let i=0;i<len;i++)s+=S.g[(a[0]+dr*i)*S.n+a[1]+dc*i];
+  const rev=[...s].reverse().join('');
+  const w=S.words.find(x=>!x.found&&(x.w===s||x.w===rev));
+  if(w){w.found=true;w.a=a;w.b=b;if(hintMark&&w.hinted)hintMark=null;renderList();draw();if(S.words.every(x=>x.found))win()}
+  else{draw();B.classList.remove('miss');void B.offsetWidth;if(len>1)B.classList.add('miss')}
+}
+$('hint').addEventListener('click',()=>{
+  const left=S.words.filter(w=>!w.found);if(!left.length||S.hints<=0)return;
+  const w=left[rnd(left.length)];S.hints--;S.used++;S.words.forEach(x=>x.hinted=false);w.hinted=true;hintMark=w.a;updHint();draw();
+  setTimeout(()=>{if(hintMark===w.a){hintMark=null;draw()}},4000);
+});
+function win(){
+  S.done=true;clearInterval(timer);updHint();
+  const prev=saved.best[S.k],rec=prev==null||S.t<prev;
+  if(rec){saved.best[S.k]=S.t;store.set(saved)}
+  $('winTime').textContent=fmt(S.t);
+  $('winInfo').textContent=`${S.cfg.n} · ${S.words.length} ${S.cfg.num?'cifras':'palabras'} · ${S.used} ${S.used===1?'pista usada':'pistas usadas'}`;
+  $('winBest').textContent=rec?'¡Nuevo mejor tiempo en este nivel!':'Tu mejor tiempo: '+fmt(prev);
+  setTimeout(()=>{$('win').style.display='grid';$('winAgain').focus()},500);
+}
+function toMenu(){clearInterval(timer);S=null;$('win').style.display='none';$('game').style.display='none';$('menu').style.display='block';renderMenu()}
+$('back').addEventListener('click',toMenu);$('winMenu').addEventListener('click',toMenu);
+$('again').addEventListener('click',()=>start(S.k));$('winAgain').addEventListener('click',()=>start(S.k));
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(pend){pend=null;draw()}}});
+renderMenu();
+}
+</script>
+</body>
+</html>
